@@ -162,9 +162,11 @@ class ResourcePackListener(val plugin: NexoProxy) {
         val serverName = serverConnection.serverInfo.name
         val incomingId = receivedResourcePack.hash?.toHexString()?.trim()
             ?: return debugLog("Received resource pack with no hash for ${player.username}, allowing through")
+        // Velocity only reads a pack id from 1.20.3 clients onwards, older ones hold a single pack that every send replaces
+        val packUuid: PackUUID = receivedResourcePack.id ?: UUID.nameUUIDFromBytes(incomingId.toByteArray())
 
         val mapping = NexoPackHelpers.findMappingByHash(incomingId) ?: run {
-            NexoPackHelpers.rememberUnrecognised(player.uniqueId, incomingId, receivedResourcePack.id, serverName)
+            NexoPackHelpers.rememberUnrecognised(player.uniqueId, incomingId, packUuid, serverName)
             return debugLog("Non NexoPack $incomingId for ${player.username}, allowing through")
         }
 
@@ -195,7 +197,7 @@ class ResourcePackListener(val plugin: NexoProxy) {
             mainPackReplaced += player.uniqueId
         }
 
-        tracked[mapping.dedupHash] = NexoPackHelpers.AppliedPack(mapping.dedupHash, receivedResourcePack.id, serverName, mapping.isTemplate)
+        tracked[mapping.dedupHash] = NexoPackHelpers.AppliedPack(mapping.dedupHash, packUuid, serverName, mapping.isTemplate)
         debugLog("Sending Nexo pack to ${player.username}: ${mapping.dedupHash} (template=${mapping.isTemplate})")
     }
 
