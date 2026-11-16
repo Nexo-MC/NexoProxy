@@ -132,10 +132,10 @@ fun Component.resolveGlyphs(): Component {
     return when (this) {
         is TextComponent -> {
             val content = content()
-            val allParts = resolveTextContent(content)?.plus(resolvedChildren)?.toTypedArray()
+            val allParts = resolveTextContent(content)?.plus(resolvedChildren)
                 ?: return this.takeIf { resolvedChildren == children() } ?: children(resolvedChildren)
 
-            Component.textOfChildren(*allParts)
+            Component.text().style(style()).append(allParts).build()
         }
         else -> when (resolvedChildren) {
             children() -> this
