@@ -1,6 +1,7 @@
 package com.nexomc.nexoproxy
 
 import com.charleskorn.kaml.Yaml
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -13,7 +14,22 @@ data class NexoConfig(
     val debug: Boolean = false,
     val resourcePacks: Boolean = true,
     val glyphs: Boolean = true,
+    @SerialName("resource-pack") val resourcePack: ResourcePack = ResourcePack(),
 ) {
+    @Serializable
+    data class ResourcePack(
+        @SerialName("remove-on-server-switch") val removeOnServerSwitch: RemoveOnServerSwitch = RemoveOnServerSwitch(),
+    )
+
+    @Serializable
+    data class RemoveOnServerSwitch(
+        val enabled: Boolean = false,
+        val servers: List<String> = emptyList(),
+    ) {
+        // Velocity looks servers up case-insensitively as well
+        fun appliesTo(server: String): Boolean = enabled && servers.any { it.equals(server, ignoreCase = true) }
+    }
+
     companion object {
         fun loadConfig(dataDirectory: Path): NexoConfig {
             Files.createDirectories(dataDirectory)

@@ -9,3 +9,18 @@ resourcePacks: true
 
 # Enable resolving <glyph:id> tags in tab-list and scoreboard packets.
 glyphs: true
+
+resource-pack:
+  # Remove the Nexo resource pack(s) a player holds when they switch to one of the listed servers.
+  # Meant for servers that do not use the Nexo pack (lobbies, minigames, ...), where it would otherwise stay loaded.
+  # The pack is sent again as usual once the player returns to a Nexo server.
+  # Only packs sent by Nexo are removed, any other resource pack is left untouched.
+  # Listed servers that send a Nexo pack of their own keep it. Requires resourcePacks to be enabled.
+  # Clients older than 1.20.3 cannot have a pack removed, they keep it until they disconnect.
+  remove-on-server-switch:
+    enabled: false
+    # Server names as registered in velocity.toml, for example:
+    # servers:
+    #   - lobby1
+    #   - lobby2
+    servers: []

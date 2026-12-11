@@ -9,6 +9,7 @@ import com.velocitypowered.api.event.connection.PluginMessageEvent
 import com.velocitypowered.api.event.player.ServerPostConnectEvent
 import com.velocitypowered.api.event.player.ServerResourcePackRemoveEvent
 import com.velocitypowered.api.event.player.ServerResourcePackSendEvent
+import com.velocitypowered.api.network.ProtocolVersion
 import com.velocitypowered.api.proxy.Player
 import com.velocitypowered.api.proxy.ServerConnection
 import com.velocitypowered.api.scheduler.ScheduledTask
@@ -203,7 +204,29 @@ class ResourcePackListener(val plugin: NexoProxy) {
     fun ServerPostConnectEvent.onServerSwitch() {
         if (!plugin.config.resourcePacks) return
         val serverName = player.currentServer.getOrNull()?.serverInfo?.name ?: return
+        if (removePacksOnSwitch(player, serverName)) return
         scheduleSweep(player, serverName)
+    }
+
+    // Servers listed under remove-on-server-switch do not want the Nexo packs another server handed the player
+    // Removed by pack-uuid and dropped from the tracker, so the next Nexo server sends its pack again instead of being denied
+    // A listed server announcing packs of its own re-sends what it wants kept, the sweep already handles that without a reload
+    private fun removePacksOnSwitch(player: Player, serverName: String): Boolean {
+        if (!plugin.config.resourcePack.removeOnServerSwitch.appliesTo(serverName)) return false
+        if (serverName in NexoPackHelpers.nexoServers) return false
+
+        pendingSweeps.remove(player.uniqueId)?.cancel()
+        mainPackReplaced -= player.uniqueId
+        // Older clients have no way to drop a pack, untracking it would only make the next Nexo server reload the one they still hold
+        if (player.protocolVersion.lessThan(ProtocolVersion.MINECRAFT_1_20_3)) return true
+        val tracked = NexoPackHelpers.packHashTracker[player.uniqueId] ?: return true
+        // Whatever the server sent itself while the player was being configured stays
+        tracked.values.filter { it.server != serverName }.forEach { pack ->
+            player.removeResourcePacks(pack.packUuid)
+            tracked.remove(pack.dedupHash)
+            debugLog("Removed Nexo pack ${pack.dedupHash} from ${player.username}, $serverName is set to remove it on switch")
+        }
+        return true
     }
 
     // The new server re-sends every pack it wants kept, so anything still owned by another server afterwards is stale
