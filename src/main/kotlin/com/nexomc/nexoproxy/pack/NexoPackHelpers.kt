@@ -39,6 +39,7 @@ object NexoPackHelpers {
     data class Announcement(val main: ResourcePackInfo, val templates: List<ResourcePackInfo>, val removesTemplates: Boolean) {
         val mappings: List<ResourcePackInfo> get() = templates + main
         val templateHashes: Set<String> = templates.mapTo(HashSet()) { it.dedupHash }
+        val packHashes: Set<String> = mappings.mapTo(HashSet()) { it.obfuscatedHash }
     }
 
     private val announcements: MutableMap<String, Announcement> = ConcurrentHashMap()

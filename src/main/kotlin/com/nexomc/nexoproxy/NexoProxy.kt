@@ -26,6 +26,7 @@ import com.velocitypowered.api.plugin.Plugin
 import com.velocitypowered.api.plugin.annotation.DataDirectory
 import com.velocitypowered.api.proxy.Player
 import com.velocitypowered.api.proxy.ProxyServer
+import com.velocitypowered.api.proxy.messages.ChannelMessageSink
 import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier
 import org.bstats.velocity.Metrics
 import org.slf4j.Logger
@@ -94,8 +95,15 @@ class NexoProxy @Inject constructor(
     fun ServerPostConnectEvent.onServerPostConnect() {
         val server = player.currentServer.getOrNull() ?: return
         if (server.server.playersConnected.size != 1) return
-        server.sendPluginMessage(HANDSHAKE_CHANNEL, byteArrayOf())
+        requestSync(server)
+    }
+
+    // A backend answers every handshake with its current pack and glyph data
+    // It needs a player on that backend to travel through, returns false when there is none
+    fun requestSync(server: ChannelMessageSink): Boolean {
+        val sent = server.sendPluginMessage(HANDSHAKE_CHANNEL, byteArrayOf())
         server.sendPluginMessage(BedrockGlyphs.HANDSHAKE_CHANNEL, byteArrayOf())
+        return sent
     }
 
     @Subscribe
@@ -107,7 +115,9 @@ class NexoProxy @Inject constructor(
         savePacks()
         config = NexoConfig.loadConfig(dataDirectory)
         GlyphStore.enabled = config.glyphs
-        source.sendMessage(net.kyori.adventure.text.Component.text("[NexoProxy] Reloaded config and saved pack cache."))
+        // Whatever the backends hold now replaces the proxy's copy, no restart needed to get rid of stale glyphs
+        val synced = proxyServer.allServers.count(::requestSync)
+        source.sendMessage(net.kyori.adventure.text.Component.text("[NexoProxy] Reloaded config, saved pack cache and requested pack & glyph data from $synced server(s)."))
         logger.info("Reloaded by ${if (source is Player) source.username else "console"}")
     }
 
