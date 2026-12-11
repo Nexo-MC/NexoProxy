@@ -22,8 +22,8 @@ object GlyphCache {
 
     // Call once at startup, before any player can connect
     fun load(plugin: NexoProxy) {
-        val glyphs = read(plugin, GLYPHS).sumOf { (_, data) ->
-            runCatching { GlyphListener.registerGlyphs(JsonParser.parseString(data.decodeToString()).asJsonObject) }.getOrDefault(0)
+        val glyphs = read(plugin, GLYPHS).sumOf { (server, data) ->
+            runCatching { GlyphListener.registerGlyphs(server, JsonParser.parseString(data.decodeToString()).asJsonObject) }.getOrDefault(0)
         }
         val tables = read(plugin, BEDROCK).count { (server, data) -> BedrockGlyphs.accept(server, data) }
         if (glyphs > 0 || tables > 0)

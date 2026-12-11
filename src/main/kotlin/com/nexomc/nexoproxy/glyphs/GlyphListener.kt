@@ -17,7 +17,7 @@ class GlyphListener(val plugin: NexoProxy) {
             GlyphStore.GLYPH_CHANNEL.id if (plugin.config.glyphs) -> {
                 val serverName = (source as? ServerConnection)?.serverInfo?.name ?: return
                 result = PluginMessageEvent.ForwardResult.handled()
-                val count = registerGlyphs(JsonParser.parseString(data.decodeToString()).asJsonObject)
+                val count = registerGlyphs(serverName, JsonParser.parseString(data.decodeToString()).asJsonObject)
                 GlyphCache.store(plugin, GlyphCache.GLYPHS, serverName, data)
                 if (plugin.config.debug) plugin.logger.info("Registered $count glyph(s) from $serverName")
             }
@@ -33,16 +33,16 @@ class GlyphListener(val plugin: NexoProxy) {
 
     companion object {
 
-        fun registerGlyphs(json: JsonObject): Int {
+        fun registerGlyphs(server: String, json: JsonObject): Int {
             json.remove("__shift_font")?.asJsonObject?.let {
                 val key = Key.key(it["key"].asString!!)
                 val font = it["font"].asJsonObject.toString()
                 Shift.shiftFont = FontSerializer.INSTANCE.deserializeFromJsonString(font, key)
             }
 
-            json.entrySet().forEach { (id, glyphEl) ->
+            GlyphStore.register(server, json.entrySet().associate { (id, glyphEl) ->
                 val obj = glyphEl.asJsonObject
-                GlyphStore.glyphs[id] = ProxyGlyph(
+                id to ProxyGlyph(
                     id = id,
                     font = Key.key(obj.get("font").asString),
                     unicodes = obj.getAsJsonArray("unicodes").map { it.asString },
@@ -54,7 +54,7 @@ class GlyphListener(val plugin: NexoProxy) {
                     texture = obj.get("texture")?.takeUnless { it.isJsonNull }?.asString,
                     atlas = obj.get("atlas")?.takeUnless { it.isJsonNull }?.asString,
                 )
-            }
+            })
             return json.size()
         }
     }

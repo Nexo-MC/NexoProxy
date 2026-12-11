@@ -31,11 +31,20 @@ class ResourcePackListener(val plugin: NexoProxy) {
             NexoPackHelpers.PACK_HASH_CHANNEL.id if (plugin.config.resourcePacks) -> {
                 result = PluginMessageEvent.ForwardResult.handled()
                 // A client could otherwise announce any pack as a Nexo one
-                val serverName = (source as? ServerConnection)?.serverInfo?.name ?: return
+                val server = source as? ServerConnection ?: return
+                val serverName = server.serverInfo.name
                 val announcement = runCatching { parseAnnouncement(data) }.getOrElse {
                     return plugin.logger.warn("Ignoring malformed pack data from $serverName: ${it.message}")
                 }
+                val previous = NexoPackHelpers.announcement(serverName)
                 NexoPackHelpers.announce(serverName, announcement)
+                // A rebuilt pack can move glyphs around, and the backend only sends those unprompted once it has seen a handshake
+                // The first-player handshake is missed when several players join an empty server at once, so a first announcement counts too
+                // The answer repeats this announcement, which is no longer a change and so ends the exchange
+                if (plugin.config.glyphs && previous?.packHashes != announcement.packHashes) {
+                    plugin.requestSync(server)
+                    debugLog("Pack of $serverName changed, requested its glyphs again")
+                }
                 val main = announcement.main
                 debugLog("Registered pack mapping: ${main.unobfuscatedHash} -> ${main.obfuscatedHash} (+${announcement.templates.size} template(s)) from $serverName")
                 adoptUnrecognisedPacks()

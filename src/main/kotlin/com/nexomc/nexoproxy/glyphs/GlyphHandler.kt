@@ -11,8 +11,23 @@ import net.kyori.adventure.text.format.TextColor
 
 object GlyphStore {
     @Volatile var enabled: Boolean = true
-    val glyphs: MutableMap<String, ProxyGlyph> = mutableMapOf()
+
+    // Swapped as a whole, it is read from the netty threads while plugin-messages rewrite it
+    @Volatile var glyphs: Map<String, ProxyGlyph> = emptyMap()
+        private set
+
+    private val byServer = LinkedHashMap<String, Map<String, ProxyGlyph>>()
+
     val GLYPH_CHANNEL = MinecraftChannelIdentifier.from("nexo:glyph_info")
+
+    // Replaces what the server sent before, merging left glyphs it has since removed or renamed behind
+    // The server heard from last wins when two of them define the same id
+    @Synchronized
+    fun register(server: String, serverGlyphs: Map<String, ProxyGlyph>) {
+        byServer.remove(server)
+        byServer[server] = serverGlyphs
+        glyphs = HashMap<String, ProxyGlyph>().apply { byServer.values.forEach(::putAll) }
+    }
 }
 
 data class ProxyGlyph(
