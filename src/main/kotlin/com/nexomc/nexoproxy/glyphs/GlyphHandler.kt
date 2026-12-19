@@ -10,7 +10,6 @@ import net.kyori.adventure.text.format.ShadowColor
 import net.kyori.adventure.text.format.TextColor
 
 object GlyphStore {
-    @Volatile var enabled: Boolean = true
     val glyphs: MutableMap<String, ProxyGlyph> = mutableMapOf()
     val GLYPH_CHANNEL = MinecraftChannelIdentifier.from("nexo:glyph_info")
 }

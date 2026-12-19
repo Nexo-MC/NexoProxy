@@ -4,6 +4,8 @@ import com.nexomc.nexoproxy.NexoProxy
 import com.nexomc.nexoproxy.glyphs.BedrockGlyphs
 import com.nexomc.nexoproxy.glyphs.resolveGlyphs
 import com.velocitypowered.api.proxy.Player
+import com.velocitypowered.proxy.connection.client.ConnectedPlayer
+import com.velocitypowered.proxy.network.Connections
 import com.velocitypowered.proxy.protocol.MinecraftPacket
 import com.velocitypowered.proxy.protocol.packet.BossBarPacket
 import com.velocitypowered.proxy.protocol.packet.HeaderAndFooterPacket
@@ -120,6 +122,24 @@ internal class NexoChannelHandler(
 
     companion object {
         const val PACKET_KEY = "nexoproxy"
+
+        fun inject(player: Player, plugin: NexoProxy) {
+            val pipeline = (player as? ConnectedPlayer)?.connection?.channel?.pipeline() ?: return
+            if (pipeline.get(PACKET_KEY) != null) return
+
+            pipeline.addBefore(Connections.HANDLER, PACKET_KEY, NexoChannelHandler(player, plugin))
+            if (plugin.config.debug) plugin.logger.info("Injected ${player.username}")
+        }
+
+        fun uninject(player: Player, plugin: NexoProxy) {
+            val channel = (player as? ConnectedPlayer)?.connection?.channel ?: return
+            channel.eventLoop().submit {
+                if (channel.pipeline().get(PACKET_KEY) == null) return@submit
+
+                channel.pipeline().remove(PACKET_KEY)
+                if (plugin.config.debug) plugin.logger.info("Uninjected ${player.username}")
+            }
+        }
 
         private val actionsToHandle = setOf(
             UpsertPlayerInfoPacket.Action.UPDATE_DISPLAY_NAME,

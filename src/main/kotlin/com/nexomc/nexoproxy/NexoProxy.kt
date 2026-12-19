@@ -15,6 +15,7 @@ import com.nexomc.nexoproxy.packets.DisconnectListener
 import com.nexomc.nexoproxy.glyphs.GlyphStore
 import com.nexomc.nexoproxy.glyphs.ScoreboardListener
 import com.nexomc.nexoproxy.packets.LoginListener
+import com.nexomc.nexoproxy.packets.NexoChannelHandler
 import com.velocitypowered.api.event.Subscribe
 import com.velocitypowered.api.event.connection.DisconnectEvent
 import com.velocitypowered.api.event.connection.LoginEvent
@@ -63,7 +64,6 @@ class NexoProxy @Inject constructor(
         metricsFactory.make(this, 30155)
         config = NexoConfig.loadConfig(dataDirectory)
         loadPacks()
-        GlyphStore.enabled = config.glyphs
 
         isVelocitabPresent = proxyServer.pluginManager.getPlugin("velocitab").isPresent
         isScoreboardApiPresent = (proxyServer.pluginManager.getPlugin("velocity-scoreboard-api").getOrNull()
@@ -80,9 +80,9 @@ class NexoProxy @Inject constructor(
         proxyServer.channelRegistrar.register(BedrockGlyphs.TABLE_CHANNEL, BedrockGlyphs.HANDSHAKE_CHANNEL)
         proxyServer.eventManager.register(this, GlyphListener(this))
         BedrockPlayers.init(proxyServer)
-        if (config.glyphs) GlyphCache.load(this)
+        GlyphCache.load(this)
 
-        if (isScoreboardApiPresent) proxyServer.eventManager.register(this, ScoreboardListener())
+        if (isScoreboardApiPresent) proxyServer.eventManager.register(this, ScoreboardListener(this))
 
         proxyServer.commandManager.register(
             proxyServer.commandManager.metaBuilder("nexoproxy").aliases("nxp").plugin(this).build(),
@@ -106,7 +106,10 @@ class NexoProxy @Inject constructor(
     fun reload(source: net.kyori.adventure.audience.Audience) {
         savePacks()
         config = NexoConfig.loadConfig(dataDirectory)
-        GlyphStore.enabled = config.glyphs
+        proxyServer.allPlayers.forEach {
+            if (config.glyphs) NexoChannelHandler.inject(it, this) else NexoChannelHandler.uninject(it, this)
+        }
+
         source.sendMessage(net.kyori.adventure.text.Component.text("[NexoProxy] Reloaded config and saved pack cache."))
         logger.info("Reloaded by ${if (source is Player) source.username else "console"}")
     }
