@@ -6,6 +6,7 @@ import com.velocitypowered.api.event.ResultedEvent
 import com.velocitypowered.api.event.Subscribe
 import com.velocitypowered.api.event.connection.DisconnectEvent
 import com.velocitypowered.api.event.connection.PluginMessageEvent
+import com.velocitypowered.api.event.player.PlayerResourcePackStatusEvent
 import com.velocitypowered.api.event.player.ServerPostConnectEvent
 import com.velocitypowered.api.event.player.ServerResourcePackRemoveEvent
 import com.velocitypowered.api.event.player.ServerResourcePackSendEvent
@@ -201,6 +202,17 @@ class ResourcePackListener(val plugin: NexoProxy) {
         debugLog("Sending Nexo pack to ${player.username}: ${mapping.dedupHash} (template=${mapping.isTemplate})")
     }
 
+    // DISCARDED is left out, the client also reports it for the entry a re-push under the same id replaces
+    @Subscribe(async = false)
+    fun PlayerResourcePackStatusEvent.onPackStatus() {
+        if (!plugin.config.resourcePacks || status !in NOT_LOADED) return
+        val failedId = packId ?: return
+
+        NexoPackHelpers.packHashTracker[player.uniqueId]?.values?.removeIf { it.packUuid == failedId }
+        NexoPackHelpers.unrecognisedPacks[player.uniqueId]?.values?.removeIf { it.packUuid == failedId }
+        debugLog("Stopped tracking $failedId for ${player.username}, the client reported $status")
+    }
+
     @Subscribe
     fun ServerPostConnectEvent.onServerSwitch() {
         if (!plugin.config.resourcePacks) return
@@ -235,6 +247,10 @@ class ResourcePackListener(val plugin: NexoProxy) {
     companion object {
         private val SWEEP_DELAY: Duration = Duration.ofSeconds(3)
         private val HASH = Regex("[0-9a-f]{40}")
+        private val NOT_LOADED = setOf(
+            PlayerResourcePackStatusEvent.Status.DECLINED, PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD,
+            PlayerResourcePackStatusEvent.Status.INVALID_URL, PlayerResourcePackStatusEvent.Status.FAILED_RELOAD,
+        )
         private val pendingSweeps: MutableMap<PlayerUUID, ScheduledTask> = ConcurrentHashMap()
 
         // Players whose main pack was replaced during the set currently being dispatched
